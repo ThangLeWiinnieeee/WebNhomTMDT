@@ -1,0 +1,79 @@
+/* Custom styles for stat cards */
+.stat-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
+/* Stat icon styles with gradient backgrounds */
+.stat-icon {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: white;
+  flex-shrink: 0;
+}
+
+.stat-icon-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.stat-icon-success {
+  background: linear-gradient(135deg, #2dce89 0%, #2dcecc 100%);
+}
+
+.stat-icon-warning {
+  background: linear-gradient(135deg, #fb6340 0%, #fbb140 100%);
+}
+
+.stat-icon-info {
+  background: linear-gradient(135deg, #11cdef 0%, #1171ef 100%);
+}
+
+/* Unified numeric font styling */
+.stat-card h3,
+.stat-card h5,
+.comparison-item strong,
+.order-status-item .fw-bold,
+.card-body .fw-bold {
+  font-family: 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3px;
+}
+
+/* Revenue chart numbers */
+.revenue-chart-value {
+  font-family: 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Recent orders table numbers */
+.orders-table-number {
+  font-family: 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty state styling */
+.empty-state {
+  opacity: 0.7;
+}
+
+/* Dashboard numbers - default font */
+.stat-card h3 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .stat-card h3 {
+    font-size: 1.5rem;
+  }
+}
