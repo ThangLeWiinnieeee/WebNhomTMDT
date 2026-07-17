@@ -26,6 +26,28 @@ export const createZaloPayPaymentThunk = createAsyncThunk(
 );
 
 /**
+ * Create VNPay payment request
+ */
+export const createVNPayPaymentThunk = createAsyncThunk(
+  'payment/createVNPayPayment',
+  async (orderId, { rejectWithValue }) => {
+    try {
+      const response = await api.post('/payment/vnpay/create', { orderId });
+
+      if (!response.success) {
+        return rejectWithValue(response.message || 'Lỗi khi tạo thanh toán');
+      }
+
+      return response; // { success, paymentUrl, txnRef }
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message || 'Lỗi khi tạo yêu cầu thanh toán VNPay'
+      );
+    }
+  }
+);
+
+/**
  * Check ZaloPay payment status
  */
 export const checkZaloPayStatusThunk = createAsyncThunk(

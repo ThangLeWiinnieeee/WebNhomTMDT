@@ -907,7 +907,27 @@ class OrderController {
         });
       }
 
-      const refundAmount = order.finalTotal;
+      // Chỉ hoàn đúng số tiền THỰC NHẬN, không phải finalTotal:
+      //  - đơn chưa trả đồng nào  -> không được hoàn (trước đây cho hoàn trắng)
+      //  - đơn mới cọc 30%        -> chỉ hoàn tiền cọc, không hoàn cả 100%
+      const refundAmount = order.amountPaid();
+      if (refundAmount <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Đơn hàng chưa thanh toán, không có gì để hoàn',
+        });
+      }
+
+      // Chốt chặn cộng tiền hai lần: ví được cộng TRƯỚC khi order.save(), nên nếu
+      // bước sau lỗi thì đơn vẫn ở 'requested' và admin bấm duyệt lại là cộng lần
+      // nữa. Bản ghi Transaction là dấu vết bền để chặn việc đó.
+      const existingRefund = await Transaction.findOne({ orderId: order._id, type: 'refund' });
+      if (existingRefund) {
+        return res.status(400).json({
+          success: false,
+          message: 'Đơn hàng này đã được hoàn tiền trước đó',
+        });
+      }
 
       // Cộng tiền vào ví của user
       let wallet = await Wallet.findOne({ userId: order.userId });

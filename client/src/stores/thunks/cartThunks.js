@@ -1,6 +1,8 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../api/axiosConfig.js';
 
+const emptyCart = { items: [], totalPrice: 0, tax: 0, discount: 0, finalTotal: 0 };
+
 // Get Cart
 export const getCartThunk = createAsyncThunk(
   'cart/getCart',
@@ -8,15 +10,16 @@ export const getCartThunk = createAsyncThunk(
     try {
       const token = localStorage.getItem('token');
       if (!token) {
-        // Không có token, trả về cart rỗng
-        return { items: [], totalPrice: 0, tax: 0, discount: 0, finalTotal: 0 };
+        // Không có token, trả về cart rỗng. Phải cùng shape với response của
+        // server ({ cart: ... }) vì reducer đọc action.payload.cart.
+        return { cart: emptyCart };
       }
       const response = await api.get('/cart');
       return response;
     } catch (error) {
       if (error.response?.status === 401) {
         // Token hết hạn hoặc không hợp lệ, trả về cart rỗng
-        return { items: [], totalPrice: 0, tax: 0, discount: 0, finalTotal: 0 };
+        return { cart: emptyCart };
       }
       return rejectWithValue(error.response?.data?.message || 'Lỗi khi lấy giỏ hàng');
     }

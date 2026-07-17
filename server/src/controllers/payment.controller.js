@@ -1,5 +1,42 @@
 import Order from '../models/order.model.js';
 import ZaloPayService from '../helpers/zalopay.helper.js';
+import VNPayService from '../helpers/vnpay.helper.js';
+import VNPAY_CONFIG from '../config/vnpay.config.js';
+
+/**
+ * Ghi kết quả VNPay vào đơn hàng. Dùng chung cho cả Return URL (trình duyệt) và
+ * IPN (server-to-server) nên chỉ có MỘT chỗ quyết định đơn đã trả tiền hay chưa.
+ * Idempotent: VNPay có thể gọi IPN nhiều lần cho cùng giao dịch.
+ * @returns {'success'|'failed'|'already'} kết quả áp dụng
+ */
+const applyVNPayResult = async (order, query) => {
+  const paid = query.vnp_ResponseCode === '00' && query.vnp_TransactionStatus === '00';
+
+  if (order.paymentStatus === 'completed') return 'already';
+
+  if (paid) {
+    order.paymentStatus = 'completed';
+    order.orderStatus = 'confirmed';
+    order.paymentData = {
+      ...order.paymentData,
+      transactionId: query.vnp_TransactionNo,
+      status: 'completed',
+      completedAt: new Date(),
+      zaloPayData: query, // field Object dùng chung để lưu payload gateway
+    };
+  } else {
+    order.paymentStatus = 'failed';
+    order.paymentData = {
+      ...order.paymentData,
+      status: 'failed',
+      failureReason: `VNPay ResponseCode=${query.vnp_ResponseCode}`,
+      failedAt: new Date(),
+    };
+  }
+
+  await order.save();
+  return paid ? 'success' : 'failed';
+};
 
 class PaymentController {
   /**
@@ -98,11 +135,13 @@ class PaymentController {
     try {
       const { data, mac } = req.body;
 
-      // Verify MAC signature
+      // Verify MAC signature.
+      // Contract ZaloPay: 1 = đã xử lý xong (ngừng gọi lại), -1 = từ chối,
+      // 0 = lỗi tạm thời, ZaloPay sẽ callback lại (tối đa 3 lần).
       if (!ZaloPayService.verifyMacSignature({ data, mac })) {
-        return res.status(400).json({
-          return_code: 1,
-          return_message: 'MAC không hợp lệ',
+        return res.json({
+          return_code: -1,
+          return_message: 'mac not equal',
         });
       }
 
@@ -115,8 +154,8 @@ class PaymentController {
         embedData = JSON.parse(callbackData.embed_data);
       } catch (e) {
         console.error('Error parsing embed_data:', e);
-        return res.status(400).json({
-          return_code: 1,
+        return res.json({
+          return_code: -1,
           return_message: 'Dữ liệu không hợp lệ',
         });
       }
@@ -129,8 +168,8 @@ class PaymentController {
       const order = await Order.findById(orderObjectId);
 
       if (!order) {
-        return res.status(404).json({
-          return_code: 1,
+        return res.json({
+          return_code: 0,
           return_message: 'Không tìm thấy đơn hàng',
         });
       }
@@ -141,51 +180,37 @@ class PaymentController {
           expected: order.orderID,
           received: orderIdForVerify
         });
-        return res.status(400).json({
-          return_code: 1,
+        return res.json({
+          return_code: -1,
           return_message: 'Thông tin đơn hàng không khớp',
         });
       }
 
-      // Check payment return code
-      if (callbackData.return_code === 1) {
-        // Payment successful
-        order.paymentStatus = 'completed';
-        order.orderStatus = 'confirmed';
-        order.paymentData = {
-          ...order.paymentData,
-          transactionId: callbackData.app_trans_id,
-          status: 'completed',
-          completedAt: new Date(),
-          zaloPayData: callbackData,
-        };
-        await order.save();
+      // ZaloPay v2 CHỈ callback khi thanh toán thành công — payload data không
+      // có return_code. Check `callbackData.return_code === 1` luôn sai, khiến
+      // mọi giao dịch thành công bị đánh dấu failed.
+      // Gán idempotent: ZaloPay có thể callback lại cùng một giao dịch.
+      order.paymentStatus = 'completed';
+      order.orderStatus = 'confirmed';
+      order.paymentData = {
+        ...order.paymentData,
+        transactionId: callbackData.app_trans_id,
+        status: 'completed',
+        completedAt: new Date(),
+        zaloPayData: callbackData,
+      };
+      await order.save();
 
-        return res.json({
-          return_code: 1,
-          return_message: 'Thanh toán thành công',
-        });
-      } else {
-        // Payment failed
-        order.paymentStatus = 'failed';
-        order.paymentData = {
-          ...order.paymentData,
-          status: 'failed',
-          failureReason: callbackData.return_message,
-          failedAt: new Date(),
-        };
-        await order.save();
-
-        return res.json({
-          return_code: 0,
-          return_message: 'Thanh toán thất bại',
-        });
-      }
+      return res.json({
+        return_code: 1,
+        return_message: 'success',
+      });
     } catch (error) {
       console.error('Error handling ZaloPay callback:', error);
-      res.status(500).json({
+      // 0 => ZaloPay callback lại, tránh mất giao dịch vì lỗi tạm thời
+      res.json({
         return_code: 0,
-        return_message: 'Lỗi xử lý callback',
+        return_message: error.message || 'Lỗi xử lý callback',
       });
     }
   }
@@ -212,8 +237,10 @@ class PaymentController {
         });
       }
 
-      // Check if order has ZaloPay transaction
-      if (!order.paymentData || !order.paymentData.transactionId) {
+      // appTransId được lưu ngay khi tạo yêu cầu thanh toán; transactionId chỉ có
+      // sau khi callback về, nên dùng nó ở đây thì luôn báo thiếu dữ liệu.
+      const appTransId = order.paymentData?.appTransId || order.paymentData?.transactionId;
+      if (!appTransId) {
         return res.status(400).json({
           success: false,
           message: 'Đơn hàng không có dữ liệu thanh toán ZaloPay',
@@ -221,9 +248,7 @@ class PaymentController {
       }
 
       // Query payment status from ZaloPay
-      const paymentStatus = await ZaloPayService.queryPaymentStatus(
-        order.paymentData.transactionId
-      );
+      const paymentStatus = await ZaloPayService.queryPaymentStatus(appTransId);
 
       res.json({
         success: true,
@@ -237,6 +262,145 @@ class PaymentController {
         message: 'Lỗi khi kiểm tra trạng thái thanh toán',
         error: error.message,
       });
+    }
+  }
+
+  /**
+   * POST /payment/vnpay/create
+   * Tạo URL thanh toán VNPay cho một đơn hàng.
+   */
+  async createVNPayPayment(req, res) {
+    try {
+      const userId = req.user._id;
+      const { orderId, bankCode } = req.body;
+
+      if (!VNPAY_CONFIG.TMN_CODE || !VNPAY_CONFIG.HASH_SECRET) {
+        return res.status(500).json({
+          success: false,
+          message: 'Chưa cấu hình VNP_TMNCODE / VNP_HASH_SECRET trong .env',
+        });
+      }
+
+      if (!orderId) {
+        return res.status(400).json({ success: false, message: 'Vui lòng cung cấp ID đơn hàng' });
+      }
+
+      const order = await Order.findOne({ _id: orderId, userId });
+      if (!order) {
+        return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
+      }
+      if (order.paymentMethod !== 'vnpay') {
+        return res.status(400).json({
+          success: false,
+          message: 'Đơn hàng này không được cấu hình thanh toán VNPay',
+        });
+      }
+      if (order.paymentStatus === 'completed') {
+        return res.status(400).json({ success: false, message: 'Đơn hàng này đã được thanh toán' });
+      }
+
+      // vnp_TxnRef phải duy nhất mỗi lần tạo giao dịch, nếu không VNPay báo trùng
+      // khi khách bấm thanh toán lại cho cùng đơn.
+      const txnRef = `${order.orderID}_${Date.now().toString().slice(-6)}`;
+
+      const paymentUrl = VNPayService.createPaymentUrl({
+        txnRef,
+        amount: order.finalTotal,
+        orderInfo: `Thanh toan don hang ${order.orderID}`,
+        ipAddr: VNPayService.getClientIp(req),
+        bankCode,
+      });
+
+      order.paymentData = {
+        ...order.paymentData,
+        appTransId: txnRef,
+        provider: 'vnpay',
+        status: 'pending',
+        createdAt: new Date(),
+      };
+      await order.save();
+
+      res.json({
+        success: true,
+        message: 'Tạo yêu cầu thanh toán thành công',
+        paymentUrl,
+        txnRef,
+      });
+    } catch (error) {
+      console.error('Error creating VNPay payment:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Lỗi khi tạo yêu cầu thanh toán',
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * GET /payment/vnpay/return
+   * VNPay điều hướng TRÌNH DUYỆT khách về đây. Verify chữ ký (cần HASH_SECRET
+   * nên phải làm ở BE), cập nhật đơn, rồi redirect sang trang kết quả của FE.
+   */
+  async handleVNPayReturn(req, res) {
+    const fe = VNPAY_CONFIG.CLIENT_URL;
+    try {
+      const query = req.query;
+
+      if (!VNPayService.verifySignature(query)) {
+        return res.redirect(`${fe}/my-orders?vnp_error=invalid_signature`);
+      }
+
+      const order = await Order.findOne({ 'paymentData.appTransId': query.vnp_TxnRef });
+      if (!order) {
+        return res.redirect(`${fe}/my-orders?vnp_error=order_not_found`);
+      }
+
+      const result = await applyVNPayResult(order, query);
+      const status = result === 'failed' ? 'failed' : 'success';
+
+      // Trang kết quả sẵn có của FE: /order/:orderId/payment-result
+      return res.redirect(
+        `${fe}/order/${order._id}/payment-result?provider=vnpay&status=${status}&code=${query.vnp_ResponseCode}`
+      );
+    } catch (error) {
+      console.error('Error handling VNPay return:', error);
+      return res.redirect(`${fe}/my-orders?vnp_error=server_error`);
+    }
+  }
+
+  /**
+   * GET /payment/vnpay/ipn
+   * Webhook server-to-server của VNPay — đây mới là nguồn chốt trạng thái
+   * thanh toán (Return URL có thể không bao giờ chạy nếu khách đóng trình duyệt).
+   * Phải trả đúng RspCode theo contract của VNPay.
+   */
+  async handleVNPayIPN(req, res) {
+    try {
+      const query = req.query;
+
+      if (!VNPayService.verifySignature(query)) {
+        return res.json({ RspCode: '97', Message: 'Checksum failed' });
+      }
+
+      const order = await Order.findOne({ 'paymentData.appTransId': query.vnp_TxnRef });
+      if (!order) {
+        return res.json({ RspCode: '01', Message: 'Order not found' });
+      }
+
+      // VNPay gửi số tiền đã nhân 100
+      if (Number(query.vnp_Amount) !== Math.round(order.finalTotal) * 100) {
+        return res.json({ RspCode: '04', Message: 'Invalid amount' });
+      }
+
+      const result = await applyVNPayResult(order, query);
+      if (result === 'already') {
+        return res.json({ RspCode: '02', Message: 'Order already confirmed' });
+      }
+
+      return res.json({ RspCode: '00', Message: 'Confirm Success' });
+    } catch (error) {
+      console.error('Error handling VNPay IPN:', error);
+      return res.json({ RspCode: '99', Message: 'Unknown error' });
     }
   }
 }

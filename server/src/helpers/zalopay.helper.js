@@ -55,7 +55,7 @@ class ZaloPayService {
           orderObjectId: orderObjectId
         }),
         bank_code: 'zalopayapp',
-        callback_url: `${process.env.SERVER_URL || 'http://localhost:5001'}/api/payment/zalopay/callback`
+        callback_url: ZALOPAY_CONFIG.CALLBACK_URL
       };
 
       // 3. Tính toán MAC (v2 format)
@@ -147,12 +147,11 @@ const macInput =
    */
   static verifyMacSignature(callbackData) {
     try {
-      // v2 API format for verification: data|KEY2
-      const data = callbackData.data + '|' + ZALOPAY_CONFIG.KEY2;
-
+      // v2: mac = HMAC-SHA256(dataStr, KEY2). KEY2 là KEY của HMAC, không nối
+      // vào message — nối thêm '|KEY2' làm MAC không bao giờ khớp.
       const computedMac = crypto
         .createHmac('sha256', ZALOPAY_CONFIG.KEY2)
-        .update(data)
+        .update(callbackData.data)
         .digest('hex');
 
       return computedMac === callbackData.mac;

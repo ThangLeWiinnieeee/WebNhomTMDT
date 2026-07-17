@@ -14,15 +14,20 @@ export const useAuthInit = () => {
     // Nếu Redux state chưa có token nhưng localStorage có, khôi phục nó
     if (!auth.token && !auth.isAuthenticated) {
       const token = localStorage.getItem('token');
-      const user = localStorage.getItem('user');
+      const rawUser = localStorage.getItem('user');
 
-      if (token || user) {
-        console.log('🔄 Khôi phục auth state từ localStorage');
-        
-        dispatch(setCredentials({
-          token: token || null,
-          user: user ? JSON.parse(user) : null,
-        }));
+      if (token || rawUser) {
+        // JSON.parse ném lỗi nếu localStorage hỏng. Không bắt thì effect này
+        // throw ngay lúc app khởi động => trắng màn hình vĩnh viễn, vì giá trị
+        // hỏng vẫn nằm nguyên đó sau mỗi lần reload.
+        let user = null;
+        try {
+          user = rawUser ? JSON.parse(rawUser) : null;
+        } catch {
+          localStorage.removeItem('user');
+        }
+
+        dispatch(setCredentials({ token: token || null, user }));
       }
     }
   }, []); // Chỉ chạy một lần khi component mount

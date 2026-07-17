@@ -102,7 +102,7 @@ const orderSchema = new mongoose.Schema(
     // Thanh toán
     paymentMethod: {
       type: String,
-      enum: ['cod', 'zalopay', 'credit_card'],
+      enum: ['cod', 'zalopay', 'vnpay', 'credit_card'],
       default: 'cod'
     },
     paymentStatus: {
@@ -148,6 +148,9 @@ const orderSchema = new mongoose.Schema(
     },
     // Payment gateway data (for ZaloPay, etc.)
     paymentData: {
+      // ID giao dịch gửi sang ZaloPay lúc tạo yêu cầu. Thiếu khai báo thì
+      // strict mode của Mongoose lặng lẽ bỏ field khi save.
+      appTransId: String,
       transactionId: String,
       provider: String, // 'zalopay', 'stripe', etc.
       status: String, // 'pending', 'completed', 'failed'
@@ -187,6 +190,27 @@ const orderSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+/**
+ * Số tiền THỰC SỰ đã nhận của khách. Không được hoàn quá con số này.
+ *
+ * Có 2 đường tiền vào và chúng KHÔNG đồng bộ với nhau:
+ *  - Cổng online (VNPay/ZaloPay) và COD xác nhận  -> set paymentStatus='completed'
+ *  - Luồng admin (deposit-30 / paid-100 / paid-remaining-70) -> chỉ set
+ *    paymentTracking.*, KHÔNG đụng paymentStatus.
+ * Vì vậy chỉ nhìn paymentStatus sẽ tưởng đơn cọc/đã thu tay là chưa trả đồng nào.
+ *
+ * @returns {number} số tiền đã nhận (0 nếu chưa nhận gì)
+ */
+orderSchema.methods.amountPaid = function () {
+  if (this.paymentStatus === 'completed') return this.finalTotal;
+  if (this.paymentTracking?.fullPaymentConfirmed) return this.finalTotal;
+  if (this.paymentTracking?.depositConfirmed) {
+    // Mới cọc: chỉ nhận đúng tiền cọc, hoàn finalTotal là cho không phần còn lại
+    return this.paymentTracking.depositAmount || 0;
+  }
+  return 0;
+};
 
 // Middleware để tạo orderID tự động theo ngày (YYMMDD + sequential number)
 // Sử dụng Atomic Update với DailyCounter để tránh race condition

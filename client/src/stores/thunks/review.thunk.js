@@ -35,16 +35,3 @@ export const fetchReviewThunk = createAsyncThunk(
     }
   }
 );
-
-// Lấy danh sách reviews của user (tùy chọn, nếu cần fetch sau)
-export const getUserReviewsThunk = createAsyncThunk(
-  'review/getUserReviews',
-  async (_, { rejectWithValue }) => {
-    try {
-      const response = await api.get('/user/reviews');
-      return response;
-    } catch (error) {
-      return rejectWithValue(error.message || 'Lỗi lấy danh sách đánh giá');
-    }
-  }
-);

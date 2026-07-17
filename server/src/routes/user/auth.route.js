@@ -9,6 +9,7 @@ router.post('/google-login', authController.googleLoginPost);
 router.post('/forgot-password', forgotPasswordValidate ,authController.forgotPasswordPost);
 router.post('/otp-password', otpPasswordValidate ,authController.otpPasswordPost);
 router.post('/reset-password', resetPasswordValidate ,authController.resetPasswordPost);
+router.post('/refresh', authController.refreshPost);
 router.post('/logout',authController.logoutPost);
 
 export default router;

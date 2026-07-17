@@ -1,8 +1,13 @@
 /**
  * Orders Page Styles
+ *
+ * MỌI rule phải nằm trong .admin-orders-page. Trước đây file này để trần
+ * (.modal, .badge, .card, .modal-header...) — mà CSS import trong Vite là
+ * GLOBAL, nên chỉ cần vào trang Orders một lần là mọi modal/badge/card trong
+ * toàn app bị đè (ví dụ mọi modal-header đều dính gradient tím).
  */
 
-.badge {
+.admin-orders-page .badge {
   padding: 0.5rem 0.75rem;
   font-weight: 500;
   font-size: 0.85rem;
@@ -13,49 +18,49 @@
   border: none;
 }
 
-.badge-warning {
+.admin-orders-page .badge-warning {
   background-color: #fff3cd;
   color: #664d03;
 }
 
-.badge-info {
+.admin-orders-page .badge-info {
   background-color: #cfe2ff;
   color: #084298;
 }
 
-.badge-primary {
+.admin-orders-page .badge-primary {
   background-color: #cfe2ff;
   color: #084298;
 }
 
-.badge-success {
+.admin-orders-page .badge-success {
   background-color: #d1e7dd;
   color: #0f5132;
 }
 
-.badge-danger {
+.admin-orders-page .badge-danger {
   background-color: #f8d7da;
   color: #842029;
 }
 
-.badge-secondary {
+.admin-orders-page .badge-secondary {
   background-color: #e2e3e5;
   color: #41464b;
 }
 
-.table-hover tbody tr:hover {
+.admin-orders-page .table-hover tbody tr:hover {
   background-color: #f8f9fa;
   transition: background-color 0.2s ease;
 }
 
 /* Filter Buttons Group */
-.button-filter-group {
+.admin-orders-page .button-filter-group {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
 
-.btn-filter {
+.admin-orders-page .btn-filter {
   padding: 0.5rem 1.25rem;
   border: 2px solid #dee2e6;
   border-radius: 25px;
@@ -68,79 +73,64 @@
   white-space: nowrap;
 }
 
-.btn-filter:hover {
+.admin-orders-page .btn-filter:hover {
   border-color: #667eea;
   color: #667eea;
   transform: translateY(-2px);
   box-shadow: 0 4px 8px rgba(102, 126, 234, 0.15);
 }
 
-.btn-filter.active {
+.admin-orders-page .btn-filter.active {
   background-color: #667eea;
   color: white;
   border-color: #667eea;
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
 }
 
-.card {
+.admin-orders-page .card {
   border-radius: 0.5rem;
   overflow: hidden;
 }
 
-.card-body {
+.admin-orders-page .card-body {
   padding: 1.5rem;
 }
 
-.modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1050;
-}
-
-.modal-dialog {
+/* Canh giữa do class modal-dialog-centered của Bootstrap lo.
+   Không tự set display:flex ở đây: .d-block trên .modal là
+   display:block !important nên flex không bao giờ ăn. */
+.admin-orders-page .modal-dialog {
   border-radius: 0.5rem;
-  max-width: 600px;
 }
 
-.modal-content {
+.admin-orders-page .modal-content {
   border-radius: 0.5rem;
   border: none;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 
-.modal-header {
+.admin-orders-page .modal-header {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
   border: none;
   padding: 1.5rem;
 }
 
-.modal-header .btn-close {
+.admin-orders-page .modal-header .btn-close {
   filter: brightness(0) invert(1);
 }
 
-.modal-body {
-  max-height: 70vh;
-  overflow-y: auto;
-}
-
-.table-bordered {
+.admin-orders-page .table-bordered {
   border: 1px solid #dee2e6;
 }
 
-.table-bordered th,
-.table-bordered td {
+.admin-orders-page .table-bordered th,
+.admin-orders-page .table-bordered td {
   border-color: #dee2e6;
   padding: 0.75rem;
 }
 
-.table-light thead th {
+.admin-orders-page .table-light thead th {
   background-color: #f8f9fa;
   border-bottom: 2px solid #dee2e6;
   font-weight: 600;
@@ -149,7 +139,7 @@
   color: #495057;
 }
 
-.pagination .page-link {
+.admin-orders-page .pagination .page-link {
   border-radius: 0.375rem;
   margin: 0 0.25rem;
   border: 1px solid #dee2e6;
@@ -157,66 +147,61 @@
   transition: all 0.2s ease;
 }
 
-.pagination .page-link:hover:not(.disabled) {
+.admin-orders-page .pagination .page-link:hover:not(.disabled) {
   background-color: #667eea;
   color: white;
   border-color: #667eea;
   transform: translateY(-2px);
 }
 
-.pagination .page-item.active .page-link {
+.admin-orders-page .pagination .page-item.active .page-link {
   background-color: #667eea;
   border-color: #667eea;
 }
 
-.pagination .page-item.disabled .page-link {
+.admin-orders-page .pagination .page-item.disabled .page-link {
   background-color: #e9ecef;
   color: #6c757d;
   cursor: not-allowed;
 }
 
 /* Tabular Numbers for Consistent Alignment */
-.table td:nth-child(1),
-.table td:nth-child(3) {
+.admin-orders-page .table td:nth-child(1),
+.admin-orders-page .table td:nth-child(3) {
   font-variant-numeric: tabular-nums;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace;
 }
 
-.input-group .input-group-text {
+.admin-orders-page .input-group .input-group-text {
   background-color: #f8f9fa;
   border: 1px solid #dee2e6;
   color: #667eea;
 }
 
-.input-group .form-control {
+.admin-orders-page .input-group .form-control {
   border: 1px solid #dee2e6;
 }
 
-.input-group .form-control:focus {
+.admin-orders-page .input-group .form-control:focus {
   border-color: #667eea;
   box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
 }
 
 @media (max-width: 768px) {
-  .button-filter-group {
+  .admin-orders-page .button-filter-group {
     gap: 0.5rem;
   }
 
-  .btn-filter {
+  .admin-orders-page .btn-filter {
     padding: 0.4rem 0.9rem;
     font-size: 0.8rem;
   }
 
-  .table {
+  .admin-orders-page .table {
     font-size: 0.875rem;
   }
 
-  .modal-dialog {
+  .admin-orders-page .modal-dialog {
     margin: 1rem;
-    max-width: 95%;
-  }
-
-  .modal-body {
-    max-height: 80vh;
   }
 }

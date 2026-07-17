@@ -42,7 +42,8 @@ export const changePasswordThunk = createAsyncThunk(
   'auth/changePassword',
   async (passwordData, { rejectWithValue }) => {
     try {
-      const response = await api.post('/account/change-password', passwordData);
+      // Route thật là /user/change-password (user.route.js). /account/... không tồn tại → 404.
+      const response = await api.post('/user/change-password', passwordData);
       
       if (response.code === "error") {
         return rejectWithValue(response.message || 'Đổi mật khẩu thất bại');

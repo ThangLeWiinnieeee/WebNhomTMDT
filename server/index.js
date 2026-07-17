@@ -32,6 +32,16 @@ app.use(cors({
 
 // Middleware
 app.use(express.json());
+
+// Express 5 để req.body = undefined khi request không có body (Express 4 trả {}).
+// Các controller đều destructure thẳng `const {x} = req.body` nên mọi endpoint bị
+// gọi không kèm body sẽ nổ TypeError -> 500. Trả lại hành vi cũ ở MỘT chỗ thay vì
+// vá 29 handler.
+app.use((req, res, next) => {
+    if (req.body === undefined) req.body = {};
+    next();
+});
+
 app.use(cookieParser());
 
 //Public Routes
@@ -45,4 +55,5 @@ databaseConfig.connectDatabase().then(() => {
     });
 }).catch((error) => {
     console.error("Lỗi kết nối database:", error);
+    process.exit(1);
 });

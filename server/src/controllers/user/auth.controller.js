@@ -11,6 +11,19 @@ import {sendMail} from '../../helpers/mail.helper.js';
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
+const REFRESH_TOKEN_MAX_AGE = 15 * 24 * 60 * 60 * 1000; // 15 ngày
+const isProd = process.env.NODE_ENV === 'production';
+
+// Browser TỪ CHỐI cookie SameSite=None mà không có Secure. Ở dev (http) phải
+// dùng 'lax' — FE và BE cùng localhost nên vẫn là same-site, cookie gửi được.
+// Prod (khác domain) mới cần None + Secure.
+const refreshCookieOptions = {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    maxAge: REFRESH_TOKEN_MAX_AGE
+};
+
 const registerPost = async (req, res) => {
     try {
         const { fullName, email, password } = req.body;
@@ -110,12 +123,7 @@ const loginPost = async (req, res) => {
         });
 
         //Trả refresh token qua client
-        res.cookie('refreshToken', refreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production' ? true : false,
-            sameSite: 'none',
-            maxAge: 15 * 24 * 60 * 60 * 1000 // 15 ngày
-        });
+        res.cookie('refreshToken', refreshToken, refreshCookieOptions);
 
         // Trả access token và thông tin user cho client
         return res.json({
@@ -272,6 +280,70 @@ const resetPasswordPost = async (req, res) => {
     }
 }
 
+// Cấp access token mới từ refresh token trong cookie.
+// Access token sống 1h, refresh token 15 ngày — không có endpoint này thì user
+// bị đá ra đăng nhập lại mỗi tiếng.
+const refreshPost = async (req, res) => {
+    try {
+        const token = req.cookies.refreshToken;
+        if (!token) {
+            return res.status(401).json({
+                code: 'error',
+                message: 'Không có refresh token'
+            });
+        }
+
+        const session = await sessionModel.findOne({ refreshToken: token });
+        if (!session || session.expiresAt < new Date()) {
+            // Session rác thì dọn luôn để không giữ cookie chết
+            if (session) await sessionModel.deleteOne({ _id: session._id });
+            res.clearCookie('refreshToken');
+            return res.status(401).json({
+                code: 'error',
+                message: 'Phiên đăng nhập đã hết hạn'
+            });
+        }
+
+        const user = await userModel.findById(session.userID).select('-password');
+        if (!user) {
+            await sessionModel.deleteOne({ _id: session._id });
+            res.clearCookie('refreshToken');
+            return res.status(401).json({
+                code: 'error',
+                message: 'Người dùng không tồn tại'
+            });
+        }
+
+        const accessToken = jwt.sign(
+            { userId: user._id, email: user.email },
+            process.env.ACCESS_TOKEN_SECRET,
+            { expiresIn: '1h' }
+        );
+
+        return res.json({
+            code: 'success',
+            message: 'Cấp lại access token thành công',
+            accessToken: accessToken,
+            user: {
+                _id: user._id,
+                fullname: user.fullname,
+                email: user.email,
+                avatar: user.avatar,
+                phone: user.phone,
+                bio: user.bio,
+                type: user.type,
+                role: user.role || 'user'
+            }
+        });
+    } catch (error) {
+        console.error("Lỗi khi refresh token", error);
+        return res.status(500).json({
+            code: 'error',
+            message: 'Lỗi máy chủ'
+        });
+    }
+}
+
 const logoutPost = async (req, res) => {
     try {
         // Lấy refresh token từ cookie
@@ -338,12 +410,7 @@ const googleLoginPost = async (req, res) => {
                 });
 
                 // Trả refresh token qua cookie
-                res.cookie('refreshToken', refreshToken, {
-                    httpOnly: true,
-                    secure: process.env.NODE_ENV === 'production' ? true : false,
-                    sameSite: 'none',
-                    maxAge: 15 * 24 * 60 * 60 * 1000 // 15 ngày
-                });
+                res.cookie('refreshToken', refreshToken, refreshCookieOptions);
 
                 // Trả về thông tin user
                 return res.json({
@@ -392,12 +459,7 @@ const googleLoginPost = async (req, res) => {
         });
 
         // Trả refresh token qua cookie
-        res.cookie('refreshToken', refreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production' ? true : false,
-            sameSite: 'none',
-            maxAge: 15 * 24 * 60 * 60 * 1000 // 15 ngày
-        });
+        res.cookie('refreshToken', refreshToken, refreshCookieOptions);
 
         // Trả về thông tin user
         return res.json({
@@ -425,4 +487,4 @@ const googleLoginPost = async (req, res) => {
     }
 }
 
-export default { registerPost, loginPost, forgotPasswordPost, otpPasswordPost, resetPasswordPost, logoutPost, googleLoginPost };
+export default { registerPost, loginPost, forgotPasswordPost, otpPasswordPost, resetPasswordPost, logoutPost, googleLoginPost, refreshPost };

@@ -76,16 +76,23 @@ class CartController {
         item => item.serviceId.toString() === serviceId
       );
 
+      // Giá thực thu: ưu tiên giá khuyến mãi, khớp với giá hiển thị ở trang chi tiết.
+      // Đơn hàng tính tiền từ cart.items[].price nên phải chốt đúng ở đây.
+      const finalPrice = service.discountPrice && service.discountPrice < service.price
+        ? service.discountPrice
+        : service.price;
+
       if (existingItemIndex > -1) {
         // Cập nhật số lượng nếu đã có
         cart.items[existingItemIndex].quantity += quantity;
+        cart.items[existingItemIndex].price = finalPrice;
       } else {
         // Thêm dịch vụ mới vào giỏ
         cart.items.push({
           serviceId,
           serviceName: service.name,
           quantity,
-          price: service.price,
+          price: finalPrice,
           selectedOptions
         });
       }

@@ -445,6 +445,11 @@ class OrderController {
       if (order.orderStatus === 'cancelled') {
         return res.status(400).json({ success: false, message: 'Đơn hàng đã hủy, không thể yêu cầu hoàn tiền' });
       }
+      // Không có tiền vào thì không có gì để hoàn. Thiếu chốt này, đơn COD chưa
+      // trả đồng nào vẫn xin được hoàn và admin duyệt là mất trắng finalTotal.
+      if (order.amountPaid() <= 0) {
+        return res.status(400).json({ success: false, message: 'Đơn hàng chưa thanh toán, không có gì để hoàn' });
+      }
 
       order.refund = {
         status: 'requested',

@@ -68,7 +68,8 @@ const ProductDetailPage = () => {
         toast.success(`Đã thêm dịch vụ "${name}" vào giỏ hàng!`);
       }
     } catch (error) {
-      toast.error(error?.message || 'Lỗi khi thêm vào giỏ hàng');
+      // unwrap() ném ra thẳng payload của rejectWithValue, ở đây là string
+      toast.error(error?.message || error || 'Lỗi khi thêm vào giỏ hàng');
       console.error('Add to cart error:', error);
     }
   };

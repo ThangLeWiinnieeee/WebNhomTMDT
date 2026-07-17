@@ -16,6 +16,7 @@ export default function PaymentResultPage() {
   const { user } = useSelector(state => state.auth);
 
   const resultCode = searchParams.get('resultCode');
+  const provider = searchParams.get('provider');
 
   useEffect(() => {
     // Verify user is logged in
@@ -25,10 +26,21 @@ export default function PaymentResultPage() {
       return;
     }
 
+    // VNPay: BE đã verify chữ ký và cập nhật đơn trước khi redirect về đây,
+    // nên chỉ cần hiển thị, không hỏi lại cổng thanh toán.
+    if (provider === 'vnpay') {
+      const status = searchParams.get('status') === 'success' ? 'success' : 'failed';
+      setPaymentResult({ status, resultCode: searchParams.get('code') });
+      setIsChecking(false);
+      if (status === 'success') toast.success('Thanh toán thành công!');
+      else toast.error('Thanh toán thất bại. Vui lòng thử lại.');
+      return;
+    }
+
     const checkPaymentStatus = async () => {
       try {
         setIsChecking(true);
-        
+
         // Check payment status from backend
         const result = await dispatch(checkZaloPayStatusThunk(orderId)).unwrap();
         
@@ -73,7 +85,7 @@ export default function PaymentResultPage() {
     };
 
     checkPaymentStatus();
-  }, [orderId, user, navigate, dispatch, resultCode]);
+  }, [orderId, user, navigate, dispatch, resultCode, provider, searchParams]);
 
   if (isChecking) {
     return (

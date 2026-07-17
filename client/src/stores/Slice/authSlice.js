@@ -17,7 +17,9 @@ const authSlice = createSlice({
       const { token, user } = action.payload;
       state.token = token;
       state.user = user;
-      state.isAuthenticated = true;
+      // Không có token thì chưa đăng nhập được: nếu set true, UI tưởng đã đăng
+      // nhập rồi mọi request cần token đều fail.
+      state.isAuthenticated = !!token;
       state.error = null;
       
       // Lưu vào localStorage

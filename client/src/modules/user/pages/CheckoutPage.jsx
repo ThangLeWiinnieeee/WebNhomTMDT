@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import Header from '../components/Header/Header';
 import Footer from '../components/Footer/Footer';
 import { createOrderThunk, getUserPointsThunk, getUserCouponsThunk } from '../../../stores/thunks/orderThunks.js';
-import { createZaloPayPaymentThunk } from '../../../stores/thunks/paymentThunks.js';
+import { createZaloPayPaymentThunk, createVNPayPaymentThunk } from '../../../stores/thunks/paymentThunks.js';
 import { getCartThunk } from '../../../stores/thunks/cartThunks.js';
 import '../assets/css/CheckoutPage.css';
 
@@ -160,13 +160,15 @@ export default function CheckoutPage() {
       // Làm mới giỏ hàng
       dispatch(getCartThunk());
       
-      // Nếu là ZaloPay, tạo yêu cầu thanh toán
-      if (paymentMethod === 'zalopay') {
-        const paymentResult = await dispatch(
-          createZaloPayPaymentThunk(result.order._id)
-        ).unwrap();
-        
-        // Redirect to ZaloPay
+      // Cổng thanh toán online: tạo yêu cầu rồi chuyển khách sang trang của cổng
+      const gatewayThunk = {
+        zalopay: createZaloPayPaymentThunk,
+        vnpay: createVNPayPaymentThunk,
+      }[paymentMethod];
+
+      if (gatewayThunk) {
+        const paymentResult = await dispatch(gatewayThunk(result.order._id)).unwrap();
+
         if (paymentResult && paymentResult.paymentUrl) {
           window.location.href = paymentResult.paymentUrl;
         } else {
@@ -509,6 +511,23 @@ export default function CheckoutPage() {
                     <strong>🏦 ZaloPay</strong>
                     <br />
                     <small className="text-muted">Thanh toán online qua ZaloPay</small>
+                  </label>
+                </div>
+
+                <div className="form-check mt-2">
+                  <input
+                    className="form-check-input"
+                    type="radio"
+                    name="paymentMethod"
+                    id="paymentVnpay"
+                    value="vnpay"
+                    checked={paymentMethod === 'vnpay'}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                  />
+                  <label className="form-check-label" htmlFor="paymentVnpay">
+                    <strong>💳 VNPay</strong>
+                    <br />
+                    <small className="text-muted">Thanh toán online qua VNPay (ATM, QR, thẻ quốc tế)</small>
                   </label>
                 </div>
                     </div>

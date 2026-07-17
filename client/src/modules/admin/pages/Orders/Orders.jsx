@@ -167,7 +167,7 @@ const Orders = () => {
   };
 
   return (
-    <div className="container-fluid py-4">
+    <div className="container-fluid py-4 admin-orders-page">
       {/* Header */}
       <div className="mb-4">
         <div className="d-flex justify-content-between align-items-center mb-3">
@@ -388,7 +388,9 @@ const Orders = () => {
       {/* Detail Modal */}
       {showDetail && selectedOrder && (
         <div className="modal d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog modal-lg">
+          {/* modal-dialog-centered: canh giữa bằng class sẵn của Bootstrap.
+              CSS tự canh bằng flex không ăn, vì .d-block là display:block !important. */}
+          <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div className="modal-content">
               <div className="modal-header">
                 <h5 className="modal-title">Chi Tiết Đơn Hàng {selectedOrder.orderID}</h5>

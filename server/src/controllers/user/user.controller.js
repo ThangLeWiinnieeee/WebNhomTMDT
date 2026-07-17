@@ -4,7 +4,7 @@ import bcrypt from 'bcrypt';
 const getProfile = async (req, res) => {
     try {
         const user = req.user;
-        return res.json({ 
+        return res.json({
             code: 'success',
             user: {
                 _id: user._id,
@@ -14,7 +14,11 @@ const getProfile = async (req, res) => {
                 avatarID: user.avatarID,
                 phone: user.phone,
                 address: user.address,
-                type: user.type
+                type: user.type,
+                // BẮT BUỘC: verifyTokenThunk gán state.user = payload này (thay
+                // nguyên object). Thiếu role là user mất quyền admin ngay, dù DB
+                // vẫn ghi admin. Login và /account/refresh đều trả role -> phải khớp.
+                role: user.role || 'user'
             }
         });
     } catch (error) {
@@ -68,7 +72,8 @@ const updateProfile = async (req, res) => {
                 avatarID: updatedUser.avatarID,
                 phone: updatedUser.phone,
                 address: updatedUser.address,
-                type: updatedUser.type
+                type: updatedUser.type,
+                role: updatedUser.role || 'user'
             }
         });
     } catch (error) {

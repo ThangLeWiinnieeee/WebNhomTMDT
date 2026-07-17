@@ -10,7 +10,7 @@ export const createOrderThunk = createAsyncThunk(
       const response = await api.post('/orders', orderData);
       return response;
     } catch (error) {
-      return rejectWithValue(error.response?.message || 'Lỗi tạo đơn hàng');
+      return rejectWithValue(error?.message || 'Lỗi tạo đơn hàng');
     }
   }
 );
@@ -132,7 +132,7 @@ export const deleteReviewThunk = createAsyncThunk(
   async (id, { rejectWithValue }) => {
     try {
       const response = await api.delete(`/admin/reviews/${id}`);
-      return response.data;
+      return response;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Lỗi xóa');
     }
@@ -158,7 +158,7 @@ export const createPromotionThunk = createAsyncThunk(
   async (data, { rejectWithValue }) => {
     try {
       const response = await api.post('/admin/promotions', data);
-      return response.data;
+      return response;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Lỗi tạo');
     }
@@ -170,7 +170,7 @@ export const updatePromotionThunk = createAsyncThunk(
   async ({ id, data }, { rejectWithValue }) => {
     try {
       const response = await api.put(`/admin/promotions/${id}`, data);
-      return response.data;
+      return response;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Lỗi cập nhật');
     }
@@ -182,7 +182,7 @@ export const deletePromotionThunk = createAsyncThunk(
   async (id, { rejectWithValue }) => {
     try {
       const response = await api.delete(`/admin/promotions/${id}`);
-      return response.data;
+      return response;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Lỗi xóa');
     }
